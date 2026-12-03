@@ -197,3 +197,14 @@ func parseHistorySummaries() ([]capella.HistoricalSummary, error) {
 	}
 	return []capella.HistoricalSummary(*summaries), nil
 }
+
+func TestMergeToCapellaHeaderSlotPastHistoricalRoots(t *testing.T) {
+	validator := NewHeaderValidatorWithOracle(nil)
+	entries, err := parseBeaconBlockProof("./testdata/block_proofs_bellatrix")
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+	proof := entries[0].ToBellatrixProof()
+	proof.Slot = uint64(len(validator.historicalRootsAcc.HistoricalRoots)) * epochSize
+	err = validator.validateMergeToCapellaHeader(entries[0].GetExecutionBlockHeader(), proof)
+	require.Error(t, err)
+}

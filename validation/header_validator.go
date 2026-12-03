@@ -110,6 +110,9 @@ func (h HeaderValidator) validateMergeToCapellaHeader(headerHash []byte, proof *
 	blockRootIndex := proof.Slot % epochSize
 	genIndex := 2*epochSize + blockRootIndex
 	historicalRootIndex := proof.Slot / epochSize
+	if historicalRootIndex >= uint64(len(h.historicalRootsAcc.HistoricalRoots)) {
+		return errors.New("historical root index out of bounds")
+	}
 	historicalRoot := h.historicalRootsAcc.HistoricalRoots[historicalRootIndex]
 
 	if !merkle.VerifyMerkleBranch(tree.Root(proof.BeaconBlockRoot), proof.GetBeaconBlockProof()[:], 14, genIndex, historicalRoot) {

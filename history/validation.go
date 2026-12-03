@@ -25,7 +25,10 @@ func VerifyCapellaToDenebHeader(headerHash []byte, proof *history.BlockProofHist
 	}
 	blockRootIndex := proof.Slot % epochSize
 	genIndex := epochSize + blockRootIndex
-	historicalSummaryIndex := (proof.Slot - CapellaForkEpoch*SlotsPerEpoch) / epochSize
+	historicalSummaryIndex, ok := getHistoricalSummaryIndex(proof.Slot, len(historicalSummaries))
+	if !ok {
+		return false
+	}
 	historicalSummary := historicalSummaries[historicalSummaryIndex].BlockSummaryRoot
 	return merkle.VerifyMerkleBranch(tree.Root(proof.BeaconBlockRoot), proof.GetBeaconBlockProof(), 13, genIndex, historicalSummary)
 }
@@ -36,9 +39,26 @@ func VerifyPostDenebHeader(headerHash []byte, proof *history.BlockProofHistorica
 	}
 	blockRootIndex := proof.Slot % epochSize
 	genIndex := epochSize + blockRootIndex
-	historicalSummaryIndex := (proof.Slot - CapellaForkEpoch*SlotsPerEpoch) / epochSize
+	historicalSummaryIndex, ok := getHistoricalSummaryIndex(proof.Slot, len(historicalSummaries))
+	if !ok {
+		return false
+	}
 	historicalSummary := historicalSummaries[historicalSummaryIndex].BlockSummaryRoot
 	return merkle.VerifyMerkleBranch(tree.Root(proof.BeaconBlockRoot), proof.GetBeaconBlockProof(), 13, genIndex, historicalSummary)
+}
+
+// getHistoricalSummaryIndex returns the index of the historical summary that holds the
+// slot, and false when the slot is before Capella or past the last summary.
+func getHistoricalSummaryIndex(slot uint64, summaries int) (uint64, bool) {
+	capellaSlot := CapellaForkEpoch * SlotsPerEpoch
+	if slot < capellaSlot {
+		return 0, false
+	}
+	index := (slot - capellaSlot) / epochSize
+	if index >= uint64(summaries) {
+		return 0, false
+	}
+	return index, true
 }
 
 func VerifyBellatrixToDenebExecutionBlockProof(headerHash []byte, elProof []tree.Root, root tree.Root) bool {
