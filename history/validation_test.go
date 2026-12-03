@@ -10,6 +10,7 @@ import (
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/protolambda/zrnt/eth2/beacon/capella"
+	"github.com/protolambda/ztyp/tree"
 	"github.com/stretchr/testify/require"
 	"github.com/zen-eth/shisui/types/history"
 	"github.com/zen-eth/shisui/validation"
@@ -91,4 +92,34 @@ func genMockOracle(data []Entry) (*MockOracle, error) {
 		}
 	}
 	return nil, errors.New("no header found")
+}
+
+func TestVerifyCapellaToDenebHeaderSlotOutOfRange(t *testing.T) {
+	headerHash := make([]byte, 32)
+	headerHash[0] = 1
+	// An execution block proof that verifies, so that the slot is what decides
+	executionBlockProof := make([][]byte, 11)
+	node := tree.Root(headerHash)
+	for i := range executionBlockProof {
+		executionBlockProof[i] = make([]byte, 32)
+		if (3228>>i)&1 == 1 {
+			node = tree.GetHashFn()(tree.Root(executionBlockProof[i]), node)
+		} else {
+			node = tree.GetHashFn()(node, tree.Root(executionBlockProof[i]))
+		}
+	}
+	summaries := capella.HistoricalSummaries{{}}
+	capellaSlot := CapellaForkEpoch * SlotsPerEpoch
+	for _, slot := range []uint64{0, capellaSlot - 1, capellaSlot + epochSize, ^uint64(0)} {
+		proof := &history.BlockProofHistoricalSummariesCapella{
+			BeaconBlockProof:    make([][]byte, 13),
+			BeaconBlockRoot:     node[:],
+			ExecutionBlockProof: executionBlockProof,
+			Slot:                slot,
+		}
+		for i := range proof.BeaconBlockProof {
+			proof.BeaconBlockProof[i] = make([]byte, 32)
+		}
+		require.False(t, VerifyCapellaToDenebHeader(headerHash, proof, summaries))
+	}
 }
